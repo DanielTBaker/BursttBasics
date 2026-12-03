@@ -533,7 +533,7 @@ class BeamFormerRun(widgets.VBox):
         self.accordion = widgets.Accordion()
         
         self.baseTab = widgets.VBox()
-        self.baseBox = widgets.GridspecLayout(n_columns=5,n_rows =6)
+        self.baseBox = widgets.GridspecLayout(n_columns=6,n_rows =6)
         self.baseOut = widgets.Output()
         self.baseDM = widgets.FloatText(value=0,description='DM',layout=widgets.Layout(width='25ch'))
         self.baseBeam = widgets.IntText(value=0,min=0,max=255,description='beamID',layout=widgets.Layout(width='25ch'))
@@ -553,6 +553,7 @@ class BeamFormerRun(widgets.VBox):
         self.firstOnly = widgets.Checkbox(description = 'First Beamform (Column)')
         self.allFirst = widgets.Checkbox(description = 'All First')
         self.onSource = widgets.Checkbox(description = 'On Source')
+        self.coherentDM = widgets.Checkbox(description = 'Coherent DM')
         self.skipOrders = widgets.IntsInput()
         self.transferTarget = widgets.Text(description='Transfer Target',continuous_update=False)
         self.baseBox[0,0]=self.baseDM
@@ -567,7 +568,8 @@ class BeamFormerRun(widgets.VBox):
         self.baseBox[5,1]=self.allFirst
         self.baseBox[5,2]=self.onSource
         self.baseBox[5,3]=self.transferTarget
-        self.baseBox[5,4]=self.baseRun
+        self.baseBox[5,4]=self.coherentDM
+        self.baseBox[5,5]=self.baseRun
         self.baseTab.children = [self.baseBox,self.baseOut]
         self.baseRun.on_click(self.run_base)
 
@@ -797,6 +799,9 @@ class BeamFormerRun(widgets.VBox):
                                                                 skipOrder = self.skipOrders.value
                                                                 )
                         if hasData:
+                            if self.coherentDM.value:
+                                ## Coherent DM code
+                                pass
                             _total,_used,free = shutil.disk_usage(self.station.saveDir)
                             free = free/(2**30)
                             if free<10:
@@ -824,6 +829,9 @@ class BeamFormerRun(widgets.VBox):
                                                             skipOrder = self.skipOrders.value
                                                             )
                     if hasData:
+                        if self.coherentDM.value:
+                            ## Coherent DM code
+                            pass
                         ddTime = np.arange(ddSpec.shape[1])*self.station.timeFrame # time offset of each frame
                         out_name = f'baseband_first_dedisperse_{self.station.stationID}_{self.eventID.value}_{beamIDX}_{beamIDY}.npz'
                         np.savez(os.path.join(self.station.saveDir,out_name), freq=self.station.freq, ep0=ep0,
@@ -858,6 +866,9 @@ class BeamFormerRun(widgets.VBox):
                                                         )
                 # self.baseOut.clear_output()
                 if hasData:
+                    if self.coherentDM.value:
+                        ## Coherent DM code
+                        pass
                     ddTime = np.arange(ddSpec.shape[1])*self.station.timeFrame # time offset of each frame
                     out_name = f'baseband_beamform_dedisperse_{self.station.stationID}_{self.eventID.value}_{targetBeam}.npz'
                     np.savez(os.path.join(self.station.saveDir,out_name), freq=self.station.freq, ep0=ep0,
@@ -877,6 +888,9 @@ class BeamFormerRun(widgets.VBox):
                                                             )
                 # self.baseOut.clear_output()
                 if hasData:
+                    if self.coherentDM.value:
+                        ## Coherent DM code
+                        pass
                     ddTime = np.arange(ddSpec.shape[1])*self.station.timeFrame # time offset of each frame
                     out_name = f'baseband_beamform_dedisperse_{self.station.stationID}_{self.eventID.value}_{targetBeam}.npz'
                     np.savez(os.path.join(self.station.saveDir,out_name), freq=self.station.freq, ep0=ep0,

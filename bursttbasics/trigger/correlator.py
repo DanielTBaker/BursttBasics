@@ -413,40 +413,78 @@ def get_ppp_date(year,day,station,pppBaseDir = '/burstt_home/shared/gnss/ppp',**
             day = ppp[:,-3]
             hour = ppp[:,-4]
             clock = ppp[:,-1]*u.ns
+        if 'getType' in kwargs:
+            file = [f for f in z.namelist() if f.endswith('.sum')][0]
+            text = z.read(file).decode(errors='ignore')
+            PPPLine = [x for x in text.split('\n') if '.SP3' in x or '.CLK' in x][0]
+            if 'FIN' in PPPLine:
+                PPPType = 'FINAL'
+            elif 'RAP' in PPPLine:
+                PPPType = 'RAPID'
+            else:
+                PPPType = 'ULTRA-RAPID'
     pppTime = Time(np.array([f'{int(x)}-01-01T00:00:00' for x in year]))+(day-1)*u.day+hour*u.hour
-    return(pppTime[clock!=0],clock[clock!=0])
+    if 'getType' in kwargs:
+        return(pppTime[clock!=0],clock[clock!=0],PPPType)
+    else:
+        return(pppTime[clock!=0],clock[clock!=0])
     
 def get_clock_correction(times,station0='FUS',station1='LTN',**kwargs):
         years,days = time_to_year_day(times+(18*u.s))
         clockCorr = np.zeros(times.shape[0])*np.nan*u.us
-        pppTime0,clock0 =  get_ppp_date(years[0],days[0]-1,station0,**kwargs)
-        pppTime1,clock1 =  get_ppp_date(years[0],days[0]-1,station1,**kwargs)
+        if 'getType' in kwargs:
+            PPPT0s = []
+            PPPT1s = []
+            pppTime0,clock0,PPPType0 =  get_ppp_date(years[0],days[0]-1,station0,**kwargs)
+            pppTime1,clock1,PPPType1 =  get_ppp_date(years[0],days[0]-1,station1,**kwargs)
+        else:
+            pppTime0,clock0 =  get_ppp_date(years[0],days[0]-1,station0,**kwargs)
+            pppTime1,clock1 =  get_ppp_date(years[0],days[0]-1,station1,**kwargs)
         i=1
         while times.min()<pppTime0.min() or times.min()<pppTime1.min():
             years,days = time_to_year_day(times+(18*u.s)-i*u.day)
-            pppTime0,clock0 =  get_ppp_date(years[0],days[0],station0,**kwargs)
-            pppTime1,clock1 =  get_ppp_date(years[0],days[0],station1,**kwargs)
+            if 'getType' in kwargs:
+                pppTime0,clock0,PPPType0 =  get_ppp_date(years[0],days[0],station0,**kwargs)
+                pppTime1,clock1,PPPType1 =  get_ppp_date(years[0],days[0],station1,**kwargs)
+            else:
+                pppTime0,clock0 =  get_ppp_date(years[0],days[0],station0,**kwargs)
+                pppTime1,clock1 =  get_ppp_date(years[0],days[0],station1,**kwargs)
             i+=1
         interp0 = interp1d(pppTime0.mjd,clock0.to_value(u.us))
         interp1 = interp1d(pppTime1.mjd,clock1.to_value(u.us))
         for i,t in enumerate(times):
             if t+(18*u.s)<max(pppTime0[0],pppTime1[0]) or t+(18*u.s)>min(pppTime0[-1],pppTime1[-1]):
                 try:
-                    pppTimeA,clockA =  get_ppp_date(years[i],days[i],station0,**kwargs)
-                    pppTimeB,clockB =  get_ppp_date(years[i],days[i],station1,**kwargs)
+                    if 'getType' in kwargs:
+                        pppTimeA,clockA,PPPType0 =  get_ppp_date(years[i],days[i],station0,**kwargs)
+                        pppTimeB,clockB,PPPType1 =  get_ppp_date(years[i],days[i],station1,**kwargs)
+                    else:
+                        pppTimeA,clockA =  get_ppp_date(years[i],days[i],station0,**kwargs)
+                        pppTimeB,clockB =  get_ppp_date(years[i],days[i],station1,**kwargs)
                     pppTime0 = pppTimeA
                     clock0 = clockA
                     pppTime1 = pppTimeB
                     clock1 = clockB
                 except:
+                    if 'getType' in kwargs:
+                        PPPT0s.append('None')
+                        PPPT1s.append('None')
                     continue
                 interp0 = interp1d(pppTime0.mjd,clock0.to_value(u.us))
                 interp1 = interp1d(pppTime1.mjd,clock1.to_value(u.us))
             try:
                 clockCorr[i] = interp1((t+18*u.s).mjd)*u.us - interp0((t+18*u.s).mjd)*u.us
+                PPPT0s.append(PPPType0)
+                PPPT1s.append(PPPType1)
             except:
+                if 'getType' in kwargs:
+                    PPPT0s.append('None')
+                    PPPT1s.append('None')
                 continue
-        return(clockCorr)
+        if 'getType' in kwargs:
+            return(clockCorr,PPPT0s,PPPT1s)
+        else:   
+            return(clockCorr)
 
 def _enc(v):
     if isinstance(v,EarthLocation):
@@ -491,6 +529,8 @@ class CorrelationResult:
     modelDelay: Optional[u.Quantity] = None
     modelRate: Optional[u.Quantity] = None
     clockCorr: Optional[dict] = None
+    PPP0: Optional[str] = None
+    PPP1: Optional[str] = None
     refDM: Optional[u.Quantity] = None
     stationCoords: Optional[dict] = None
     
@@ -546,7 +586,10 @@ class CorrelationResult:
 
     def update_clock(self):
         try:
-            self.clockCorr = get_clock_correction(Time([self.tRef]),*self.stations)[0]
+            clock = get_clock_correction(Time([self.tRef]),*self.stations,getType=True)
+            self.clockCorr = clock[0][0]
+            self.PPP0 = clock[1][0]
+            self.PPP1 = clock[2][0]
         except:
             pass
 
@@ -648,3 +691,8 @@ def sigma_est(s0,s1,maxOff=100,
         sigmaPerp/=cross.shape[1]
     sigmaPerp[sigmaPerp==0]=np.nan
     return(sigmaPerp)
+
+
+
+
+

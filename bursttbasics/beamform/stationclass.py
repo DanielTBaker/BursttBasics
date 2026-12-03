@@ -118,6 +118,46 @@ class Station:
         else:
             if verbose:
                 print('Calibration Dir Does Not Exist')
+
+    def update_from_log(self,time,flippedX=False):
+        fpgaFolder = '/home/ubuntu/burstt-log/fpga/'
+        deciOld = re.compile(r'-b-?\d+p?\d*')
+        deciNew = re.compile(r'pos(?:_4x4)?\t-?\d+\.?\d*')
+        try:
+            bfm1Logs = [x for x in os.listdir(fpgaFolder) if x.endswith('.log') and x.startswith('bfm')]
+        except Exception as e:
+            print(f'bfm1 File Error: {e}; keeping config xBeam0')
+            return
+        else:
+            if len(bfm1Logs) == 0:
+                print('BFM1 Logs not found; keeping config xBeam0')
+                return
+            xBeam0 = []
+            bfmTimes = []
+            for logFile in bfm1Logs:
+                with open(os.path.join(fpgaFolder,logFile),'r') as f:
+                        bfmLines = f.readlines()
+                if len(bfmLines)>0:
+                    bfmLinesNew = [x for x in bfmLines if deciNew.search(x)]
+                    bfmLinesOld =  [x for x in bfmLines if deciOld.search(x) and '.pos.npy' in x]
+                    bfmTimes += [x.split("\t")[0].split('+')[0] for x in bfmLinesOld]+[x.split("\t")[0].split('+')[0] for x in bfmLinesNew]
+                    xBeam0 += [float(deciOld.findall(x)[0][2:].replace('p','.')) for x in bfmLinesOld]
+                    xBeam0 += [float(deciNew.findall(x)[0].split("\t")[1]) for x in bfmLinesNew]
+            if len(bfmTimes) == 0:
+                print('No positions in BFM logs; keeping config xBeam0')
+                return
+            bfmTimes = Time(bfmTimes)
+            order = np.argsort(bfmTimes) 
+            xBeam0 = np.array(xBeam0)[order]
+            if flippedX:
+                xBeam0 = -(15.0+xBeam0)
+            bfmTimes = bfmTimes[order]
+            if time < bfmTimes[0]:
+                print('Time before Logs; keeping config xBeam0')
+                return
+            self.xBeam0 = xBeam0[bfmTimes<=time][-1]
+
+
             
     def get_2nd_cal(self,calFile,verbose=False):
             '''
@@ -138,6 +178,7 @@ class Station:
                     if verbose:
                         print('delays (ns):', tau)
                 self.cal2 = np.exp(2.j*np.pi*tau.reshape(-1,1)*self.freq.reshape(1,-1).to_value(u.MHz)*1e-3).reshape(1,self.nRow,self.nChan)
+                self.cal2[:,np.abs(tau)>100,:]=0
             else:
                 tmp = np.load(calFile)
                 #print(tmp.files)

@@ -440,6 +440,7 @@ class StationDump:
                 self.burstfitParameters.update(fitter.fit_statistics["bestfit_parameters"])
                 self.modeled = True
                 self.modelFormat = 'fitburst'
+                self.fitburstSNR = fitter.fit_statistics['snr']
                 model.update_parameters(fitter.fit_statistics["bestfit_parameters"])
                 current_params = model.get_parameters_dict()
 
@@ -772,4 +773,3 @@ def get_start_off(station0,station1):
     t1=Time(t1,format='unix')
     t1+=(station1.DM/K)*(1/fref**2 - 1/station1.freq[0]**2)
     return((t0-t1).to(u.us))
-

@@ -32,8 +32,8 @@ def find_files(eventID : str,searchDirs : list) -> list:
     matchedFiles = []
     ## Search for exact matches
     for searchDir in searchDirs:
-        pattern = os.path.join(searchDir, f"*{eventID}*")
-        match = glob(pattern)
+        pattern = os.path.join(searchDir,"**", f"*{eventID}*")
+        match = glob(pattern,recursive=True)
         matchedFiles.extend(match)
     ##Try dfferent eventID formats
     if not matchedFiles:
@@ -41,8 +41,8 @@ def find_files(eventID : str,searchDirs : list) -> list:
             ## If eventID has decimal, try stripping it
             eventT = datetime.strptime(eventID, "%Y%m%d_%H%M%S.%fZ")
             for searchDir in searchDirs:
-                pattern = os.path.join(searchDir, f"*{eventID.split('.')[0]}Z*")
-                match = glob(pattern)
+                pattern = os.path.join(searchDir,"**", f"*{eventID.split('.')[0]}Z*")
+                match = glob(pattern,recursive=True)
                 matchedFiles.extend(match)
             if len(matchedFiles)>0:
                 return(matchedFiles)
@@ -56,15 +56,15 @@ def find_files(eventID : str,searchDirs : list) -> list:
             shiftedDt = eventT + timedelta(seconds=shiftSec)
             shiftedStr = shiftedDt.strftime("%Y%m%d_%H%M%SZ")
             for searchDir in searchDirs:
-                pattern = os.path.join(searchDir, f"*{shiftedStr}*")
-                match = glob(pattern)
+                pattern = os.path.join(searchDir,"**", f"*{shiftedStr}*")
+                match = glob(pattern,recursive=True)
                 matchedFiles.extend(match)
             if matchedFiles:
                 break
             shiftedStr = shiftedDt.strftime("%Y%m%d_%H%M%S.%fZ")
             for searchDir in searchDirs:
-                pattern = os.path.join(searchDir, f"*{shiftedStr}*")
-                match = glob(pattern)
+                pattern = os.path.join(searchDir,"**", f"*{shiftedStr}*")
+                match = glob(pattern,recursive=True)
                 matchedFiles.extend(match)
             if matchedFiles:
                 break
@@ -77,8 +77,8 @@ def find_files(eventID : str,searchDirs : list) -> list:
                 shiftedDt = eventT + timedelta(seconds=shiftSec)
                 shiftedStr = shiftedDt.strftime("%Y%m%d_%H%M%SZ")
                 for searchDir in searchDirs:
-                    pattern = os.path.join(searchDir, f"*{shiftedStr}*")
-                    match = glob(pattern)
+                    pattern = os.path.join(searchDir,"**", f"*{shiftedStr}*")
+                    match = glob(pattern,recursive=True)
                     matchedFiles.extend(match)
                 if matchedFiles:
                     break
