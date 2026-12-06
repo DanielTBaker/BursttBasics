@@ -282,16 +282,16 @@ def format_sci_with_error(val, err,unit=u.dimensionless_unscaled, **kwargs):
     else:
         return f'{scaled_val:.{decimals}f} ± {scaled_err:.{decimals}f} x 10^{exponent} {unit}'
 
-def ddm_delay_phase(freq,dDM,tau,phi0):
+def ddm_delay_phase(freq,dDM,tau,phi0,fref=300*u.MHz):
     fu = freq<<u.MHz
     dDMu = dDM<<(u.pc/u.cm**3)
     delay = (-(dDMu/K)*(1/fu**2) + (tau<<u.ns)).to(u.ns)
     phi = 2*np.pi*((fu*delay)).to_value(u.dimensionless_unscaled)+phi0
-    phi -= (2*np.pi*300*u.MHz*(-(dDMu/K)*(1/(300*u.MHz)**2) + (tau<<u.ns)).to(u.ns)).to_value(u.dimensionless_unscaled)
+    phi -= (2*np.pi*fref*(-(dDMu/K)*(1/(fref)**2) + (tau<<u.ns)).to(u.ns)).to_value(u.dimensionless_unscaled)
     return(phi)
 
-def flat_fit(freq,dDM,tau,phi0):
-    phi = ddm_delay_phase(freq,dDM,tau,phi0)
+def flat_fit(freq,dDM,tau,phi0,fref=300*u.MHz):
+    phi = ddm_delay_phase(freq,dDM,tau,phi0,fref)
     model = np.exp(1j*phi)
     model = np.hstack([model.real, model.imag])
     return(model)
@@ -348,18 +348,18 @@ def lnp_phase(d, rho):
     out[~small] = -0.5*(rl*np.sin(dl))**2 + np.log(2*np.sqrt(np.pi)*cl)
     return out - np.log(2*np.pi)
 
-def lnL_rician(theta, f, phi_obs, rho):
+def lnL_rician(theta, f, phi_obs, rho,fref=300*u.MHz):
     dDM,tau,phiRef = theta
     if not (np.isfinite(dDM) and np.isfinite(tau) and np.isfinite(phiRef)):
         print(f'failed ddM: {dDM}, tau: {tau}, phiRef: {phiRef}')
         return -np.inf
     if np.abs(tau) > 1280 or np.abs(phiRef) > np.pi or np.abs(dDM)>1e-4:
         return(-np.inf)
-    return np.sum(lnp_phase(phi_obs - ddm_delay_phase(f, dDM,tau,phiRef),rho))
+    return np.sum(lnp_phase(phi_obs - ddm_delay_phase(f, dDM,tau,phiRef,fref),rho))
 
-def rho_from_projection(theta, V, sigC, f, ok):
+def rho_from_projection(theta, V, sigC, f, ok,fref=300*u.MHz):
     # 3) unbiased amplitude estimate per channel (error = sigC)
-    A = (V*np.exp(-1j*ddm_delay_phase(f, *theta))).real
+    A = (V*np.exp(-1j*ddm_delay_phase(f, *theta,fref))).real
     # 4) weighted power-law fit; for fixed alpha, A0 is linear least squares
     x, w, Ao = f[ok]/400, 1/sigC[ok]**2, A[ok]
     best = (np.inf,)
