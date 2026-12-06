@@ -187,12 +187,19 @@ class Station:
                                         # shape (nRow, nChan), after .T
                     auto = tmp['auto2'] # relative amplitude betweeb rows
                                         # shape (nRow, nChan)
-                    phiCorr = np.exp(-1.j * np.angle(V)).reshape(1,self.nRow,self.nChan)
-                    normCorr = (np.abs(V)/0.25 / auto).reshape(1,self.nRow,self.nChan)
+                    if 'phiCorr' in tmp:
+                       phiCorr = tmp['phiCorr']
+                    else: 
+                        phiCorr = np.exp(-1.j * np.angle(V)).reshape(1,self.nRow,self.nChan)
+                    if 'normCorr' in tmp:
+                        normCorr = tmp['normCorr']
+                    else:
+                        normCorr = (np.abs(V)/0.25 / auto).reshape(1,self.nRow,self.nChan)
                 except:
                     phiCorr = tmp['phiCorr']
                     normCorr = tmp['normCorr']
-                self.cal2 = normCorr*phiCorr
+                cal2 = normCorr*phiCorr
+                self.cal2 = np.where(np.isfinite(cal2), cal2, 0)
 
     def find_best_cal(self,time,verbose=False):
         preMask = (self.calibrationTimes<=time)
@@ -2268,7 +2275,7 @@ def get_source_angles(t,srceName='PSR B0531+21',stationAngle = 3*u.deg,stationLo
     thEW,thNS = alaz_to_thetas(srce.alt,srce.az,stationAngle)
     return(thEW,thNS)
 
-def calc_Binv(freq=np.linspace(300,700,1024,endpoint=False)*u.MHz,spacing=1*u.m,beam0=-7.5,f0=400*u.MHz,nAnt=16,nBeam=16,flipPos=False):
+def calc_Binv(freq=np.linspace(300,700,1024,endpoint=False)*u.MHz,spacing=1*u.m,beam0=-7.5,f0=400*u.MHz,nAnt=16,nBeam=16,flipPos=False,reg=1.6):
     pos = np.arange(nAnt) * spacing
     pos-=pos.mean()
     if flipPos:
@@ -2281,5 +2288,7 @@ def calc_Binv(freq=np.linspace(300,700,1024,endpoint=False)*u.MHz,spacing=1*u.m,
     BFM0 = np.exp(2.j*np.pi*pos.reshape((1,nAnt,1))/lamb.reshape((1,1,nChan))*sinTheta.reshape((nBeam,1,1)))
     Binv = np.zeros_like(BFM0)
     for ch in range(nChan):
-        Binv[:,:,ch] = np.linalg.inv(BFM0[:,:,ch])
+        B = BFM0[:,:,ch].value if hasattr(BFM0,'unit') else BFM0[:,:,ch]
+        BH = B.conj().T
+        Binv[:,:,ch] = np.linalg.solve(BH @ B + reg*np.eye(nAnt), BH) if reg else np.linalg.inv(B)
     return(Binv)
